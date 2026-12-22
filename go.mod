@@ -3,13 +3,16 @@ module github.com/aln730/zuul-control
 go 1.26.10
 
 require (
-	github.com/eclipse/paho.mqtt.golang v1.5.2 // indirect
+	github.com/eclipse/paho.mqtt.golang v1.5.2
+	go.mongodb.org/mongo-driver/v2 v2.11.0
+)
+
+require (
 	github.com/gorilla/websocket v1.5.3 // indirect
 	github.com/klauspost/compress v1.20.3 // indirect
 	github.com/xdg-go/scram v1.4.0 // indirect
 	github.com/xdg-go/stringprep v1.0.4 // indirect
 	github.com/youmark/pkcs8 v0.0.0-20240726163527-a2c0da244d78 // indirect
-	go.mongodb.org/mongo-driver/v2 v2.11.0 // indirect
 	golang.org/x/crypto v0.55.0 // indirect
 	golang.org/x/net v0.58.0 // indirect
 	golang.org/x/sync v0.22.0 // indirect
