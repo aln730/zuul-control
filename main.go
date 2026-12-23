@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"log"
 	"os"
+	"strings"
 	"time"
 
 	mqtt "github.com/eclipse/paho.mqtt.golang"
@@ -15,7 +17,45 @@ import (
 var db *mongo.Database
 
 func onMessage(client mqtt.Client, message mqtt.Message) {
+	topic := message.Topic()
 	log.Println("got a message from server", message.Topic(), string(message.Payload()))
+
+	var payload struct {
+		Association string `json:"association"`
+	}
+	if err := json.Unmarshal(message.Payload(), &payload); err != nil {
+		log.Println("got an invalid packet!", topic, string(message.Payload()))
+		return
+	}
+
+	if strings.HasSuffix(topic, "/access_requested") {
+		zuulId := topic[3 : len(topic)-len("/access_requested")]
+
+		var key Key
+		err := db.Collection("keys").FindOne(context.Background(), bson.M{
+			"doorsId": payload.Association,
+			"enabled": true,
+		}).Decode(&key)
+		// doesn't exist?? (electric boogaloo)
+		if err == mongo.ErrNoDocuments {
+			return
+		}
+		if err != nil {
+			log.Println("failed to look up key", err)
+			return
+		}
+
+		granted, err := checkAccess(key.UserID, zuulId)
+		if err != nil {
+			log.Println("failed to check access", err)
+			return
+		}
+		log.Println("access for user", key.UserID, "on", zuulId, "granted:", granted)
+		if granted {
+			client.Publish("gk/"+zuulId+"/unlock", 0, false, "")
+		}
+
+	}
 }
 
 func main() {
