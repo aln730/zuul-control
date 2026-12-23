@@ -19,8 +19,6 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
-var db *mongo.Database
-
 func onMessage(client mqtt.Client, message mqtt.Message) {
 	topic := message.Topic()
 	log.Println("got a message from server", message.Topic(), string(message.Payload()))
@@ -58,12 +56,11 @@ func onMessage(client mqtt.Client, message mqtt.Message) {
 		log.Println("access for user", key.UserID, "on", zuulId, "granted:", granted)
 		if granted {
 			client.Publish("gk/"+zuulId+"/unlock", 0, false, "")
-		} else if strings.HasSuffix(topic, "/heartbeat") {
-			zuulId := topic[3 : len(topic)-len("/heartbeat")]
-			setHeartbeat(zuulId)
-			log.Println("acking a heartbeat from", zuulId)
 		}
-
+	} else if strings.HasSuffix(topic, "/heartbeat") {
+		zuulId := topic[3 : len(topic)-len("/heartbeat")]
+		state.SetHeartbeat(zuulId)
+		log.Println("acking a heartbeat from", zuulId)
 	}
 }
 
