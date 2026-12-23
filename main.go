@@ -4,10 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"log"
+	"net/http"
 	"os"
 	"strings"
 	"time"
 
+	"github.com/aln730/zuul-control/access"
+	"github.com/aln730/zuul-control/db"
+	"github.com/aln730/zuul-control/routes"
+	"github.com/aln730/zuul-control/state"
 	mqtt "github.com/eclipse/paho.mqtt.golang"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
@@ -31,8 +36,8 @@ func onMessage(client mqtt.Client, message mqtt.Message) {
 	if strings.HasSuffix(topic, "/access_requested") {
 		zuulId := topic[3 : len(topic)-len("/access_requested")]
 
-		var key Key
-		err := db.Collection("keys").FindOne(context.Background(), bson.M{
+		var key db.Key
+		err := db.DB.Collection("keys").FindOne(context.Background(), bson.M{
 			"doorsId": payload.Association,
 			"enabled": true,
 		}).Decode(&key)
@@ -45,7 +50,7 @@ func onMessage(client mqtt.Client, message mqtt.Message) {
 			return
 		}
 
-		granted, err := checkAccess(key.UserID, zuulId, "lockerId")
+		granted, err := access.Check(key.UserID, zuulId, "lockerId")
 		if err != nil {
 			log.Println("failed to check access", err)
 			return
@@ -53,6 +58,10 @@ func onMessage(client mqtt.Client, message mqtt.Message) {
 		log.Println("access for user", key.UserID, "on", zuulId, "granted:", granted)
 		if granted {
 			client.Publish("gk/"+zuulId+"/unlock", 0, false, "")
+		} else if strings.HasSuffix(topic, "/heartbeat") {
+			zuulId := topic[3 : len(topic)-len("/heartbeat")]
+			setHeartbeat(zuulId)
+			log.Println("acking a heartbeat from", zuulId)
 		}
 
 	}
@@ -70,7 +79,7 @@ func main() {
 	}
 	log.Println("db connection opened")
 
-	db = mongoClient.Database("gatekeeper")
+	db.DB = mongoClient.Database("gatekeeper")
 
 	log.Println("opening MQTT @", os.Getenv("GK_MQTT_SERVER"))
 	opts := mqtt.NewClientOptions().
@@ -83,12 +92,12 @@ func main() {
 	opts.OnConnect = func(client mqtt.Client) {
 		log.Println("connected to MQTT broker")
 
-		cursor, err := db.Collection("lockers").Find(context.Background(), bson.M{})
+		cursor, err := db.DB.Collection("lockers").Find(context.Background(), bson.M{})
 		if err != nil {
 			log.Println("failed to fetch lockers", err)
 			return
 		}
-		var lockers []Locker
+		var lockers []db.Locker
 		if err := cursor.All(context.Background(), &lockers); err != nil {
 			log.Println("failed to read lockers", err)
 			return

@@ -1,4 +1,8 @@
-package main
+package db
+
+import "go.mongodb.org/mongo-driver/v2/mongo"
+
+var DB *mongo.Database
 
 type Locker struct {
 	ID   string `bson:"_id"`
