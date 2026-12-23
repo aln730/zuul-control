@@ -45,7 +45,7 @@ func onMessage(client mqtt.Client, message mqtt.Message) {
 			return
 		}
 
-		granted, err := checkAccess(key.UserID, zuulId)
+		granted, err := checkAccess(key.UserID, zuulId, "lockerId")
 		if err != nil {
 			log.Println("failed to check access", err)
 			return
