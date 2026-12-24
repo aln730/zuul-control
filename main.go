@@ -54,6 +54,7 @@ func onMessage(client mqtt.Client, message mqtt.Message) {
 			return
 		}
 		log.Println("access for user", key.UserID, "on", zuulId, "granted:", granted)
+
 		if granted {
 			client.Publish("gk/"+zuulId+"/unlock", 0, false, "")
 		}
@@ -69,10 +70,10 @@ func main() {
 
 	mongoClient, err := mongo.Connect(options.Client().ApplyURI(mongoServer))
 	if err != nil {
-		log.Fatal("failed connecting to mongo", err)
+		log.Fatal("failed connecting to mongo: ", err)
 	}
 	if err := mongoClient.Ping(context.Background(), nil); err != nil {
-		log.Fatal("failed connecting to mongo", err)
+		log.Fatal("failed connecting to mongo: ", err)
 	}
 	log.Println("db connection opened")
 
@@ -91,12 +92,12 @@ func main() {
 
 		cursor, err := db.DB.Collection("lockers").Find(context.Background(), bson.M{})
 		if err != nil {
-			log.Println("failed to fetch lockers", err)
+			log.Println("failed to fetch lockers: ", err)
 			return
 		}
 		var lockers []db.Locker
 		if err := cursor.All(context.Background(), &lockers); err != nil {
-			log.Println("failed to read lockers", err)
+			log.Println("failed to read lockers: ", err)
 			return
 		}
 		for _, locker := range lockers {
@@ -112,5 +113,13 @@ func main() {
 	}
 	client := mqtt.NewClient(opts)
 	client.Connect()
-	select {}
+
+	http.HandleFunc("GET /lockers/{zuulId}/status", routes.LockerStatus)
+
+	port := os.Getenv("GK_HTTP_PORT")
+	if port == "" {
+		port = "3000"
+	}
+	log.Println("listening on", port)
+	log.Fatal(http.ListenAndServe("0.0.0.0:"+port, nil))
 }
